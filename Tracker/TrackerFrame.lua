@@ -623,6 +623,8 @@ function T:GetQuestTimerSeconds(quest)
   -- selected quest on old clients. Temporarily select this quest, read the
   -- timer, then restore the player's previous selection immediately.
   if type(GetQuestLogSelection)=="function" and type(SelectQuestLogEntry)=="function" then
+    -- Never move the selection while the log is open or Abandon is pending.
+    if (QuestLogFrame and QuestLogFrame:IsShown()) or (StaticPopup_Visible and StaticPopup_Visible("ABANDON_QUEST")) then return nil end
     local selected=GetQuestLogSelection()
     SelectQuestLogEntry(index)
     local ok,value=pcall(GetQuestLogTimeLeft,index)

@@ -277,6 +277,7 @@ function Q:InstallVisibilityWatcher()
   self.eventFrame=frame
   frame:RegisterEvent("QUEST_LOG_UPDATE")
   frame:SetScript("OnEvent",function()
+    Q:NoteAccepted()
     Q:ScheduleRefresh()
   end)
 
@@ -304,8 +305,79 @@ function Q:InstallVisibilityWatcher()
     local originalOnShow=QuestLogFrame:GetScript("OnShow")
     QuestLogFrame:SetScript("OnShow",function()
       if originalOnShow then originalOnShow() end
+      Q:SelectLatest()
       Q:ScheduleRefresh()
     end)
+  end
+end
+
+-- Most recently accepted quest: diff the log's quest titles on every update.
+-- The first few seconds after login are ignored, because the log fills in
+-- piece by piece and would make every quest look new.
+function Q:NoteAccepted()
+  if not GetNumQuestLogEntries or not GetQuestLogTitle then return end
+  local now=GetTime and GetTime() or 0
+  if not self.startedAt then self.startedAt=now end
+  local current={}
+  local n=GetNumQuestLogEntries() or 0
+  local i
+  for i=1,n do
+    local title,_,_,isHeader=GetQuestLogTitle(i)
+    if title and not isHeader then current[title]=true end
+  end
+  if self.known and now-self.startedAt>5 then
+    local title
+    for title in pairs(current) do
+      if not self.known[title] then self.latestTitle=title end
+    end
+  end
+  self.known=current
+end
+
+-- Open the log on the newest quest. Skips it if its zone header is collapsed.
+function Q:SelectLatest()
+  local want=self.latestTitle
+  if not want or not GetNumQuestLogEntries or not SelectQuestLogEntry then return end
+  local n=GetNumQuestLogEntries() or 0
+  local i
+  for i=1,n do
+    local title,_,_,isHeader=GetQuestLogTitle(i)
+    if title==want and not isHeader then
+      SelectQuestLogEntry(i)
+      if QuestLogListScrollFrameScrollBar and QUESTLOG_QUEST_HEIGHT and QUESTS_DISPLAYED then
+        local offset=FauxScrollFrame_GetOffset and FauxScrollFrame_GetOffset(QuestLogListScrollFrame) or 0
+        if i<=offset or i>offset+QUESTS_DISPLAYED then
+          local top=i-math.floor(QUESTS_DISPLAYED/2)-1
+          if top<0 then top=0 end
+          pcall(QuestLogListScrollFrameScrollBar.SetValue,QuestLogListScrollFrameScrollBar,top*QUESTLOG_QUEST_HEIGHT)
+        end
+      end
+      if QuestLog_Update then QuestLog_Update() end
+      return
+    end
+  end
+end
+
+-- Abandon always acts on the quest that was selected when Abandon was clicked,
+-- even if something moved the selection (tracker timer reads, list refresh).
+function Q:InstallAbandonGuard()
+  if self.abandonGuarded then return end
+  if not AbandonQuest or not QuestLogFrameAbandonButton then return end
+  self.abandonGuarded=true
+  local click=QuestLogFrameAbandonButton:GetScript("OnClick")
+  QuestLogFrameAbandonButton:SetScript("OnClick",function()
+    Q.abandonIndex=GetQuestLogSelection and GetQuestLogSelection() or nil
+    if click then click() end
+  end)
+  local original=AbandonQuest
+  AbandonQuest=function()
+    local want=Q.abandonIndex
+    Q.abandonIndex=nil
+    if want and want>0 and GetQuestLogSelection and GetQuestLogSelection()~=want then
+      SelectQuestLogEntry(want)
+      if SetAbandonQuest then SetAbandonQuest() end
+    end
+    return original()
   end
 end
 
@@ -330,6 +402,7 @@ function Q:Start()
   if self.started then return end
   self.started=true
   self:InstallHook()
+  self:InstallAbandonGuard()
   self:InstallVisibilityWatcher()
   -- Tracker state can change without a native QUEST_LOG_UPDATE (for example
   -- when toggled from Questie-Octo settings). Keep the native row checkmarks
