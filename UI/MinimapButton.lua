@@ -169,7 +169,7 @@ function MB:Create()
   local icon=button:CreateTexture(nil,"ARTWORK")
   icon:SetWidth(17)
   icon:SetHeight(17)
-  icon:SetTexture("Interface\\AddOns\\Questie-Octo\\UI\\Icons\\available.blp")
+  icon:SetTexture("Interface\\AddOns\\Questie-Octo-EqPatch\\UI\\Icons\\available.blp")
   icon:SetPoint("TOPLEFT",button,"TOPLEFT",7,-6)
   icon:SetTexCoord(0.05,0.95,0.05,0.95)
   button.icon=icon
@@ -222,7 +222,7 @@ loader:RegisterEvent("ADDON_LOADED")
 loader:RegisterEvent("PLAYER_LOGIN")
 loader:SetScript("OnEvent",function()
   if event=="ADDON_LOADED" then
-    if arg1~="Questie-Octo" then return end
+    if arg1~="Questie-Octo-EqPatch" then return end
     loader:UnregisterEvent("ADDON_LOADED")
     loader:UnregisterEvent("PLAYER_LOGIN")
     InitializeButtonOnce()

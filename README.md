@@ -96,3 +96,19 @@ Hold **Shift** while talking to an NPC to keep that conversation manual. Questie
 ## Notes
 
 Questie-Octo requires ClassicAPI as an external dependency. `ClassicAPI.dll` is intentionally not bundled with the addon.
+
+
+---
+
+## EqPatch fork (`Questie-Octo-EqPatch`)
+
+Independent downstream fork of [Questie-Octo](https://github.com/SandreaSub/Questie-Octo) (remote `upstream`). Not affiliated with or endorsed by the canonical project; see `PROJECT_IDENTITY.md`. **Disable the original `Questie-Octo` when you enable this one**: both use the same globals and saved variables (`QuestieOctoGlobalDB`, `QuestieOctoDB`), so your settings carry over.
+
+### Changes
+
+- **Show On Map button in the Quest Log** (`UI/QuestLogShowOnMap.lua`). Select a quest, click the button next to Abandon / Share.
+  - Finished quest: shows the turn-in.
+  - One unfinished objective: shows it.
+  - Several unfinished objectives: a menu lists them (greyed when no location is known).
+- **EqMaps support** (`Map/Map.lua`, used by the button and by the Tracker's existing right-click "Show on Map"). If EqMaps (`OpenMapOcto`) is loaded, its map opens centred on the objective and fitted to the zone, via `OpenMapOcto.GoTo`. The zone chosen is the quest's own zone, else the one with the most targets. Targets EqMaps cannot place (shared dungeon contexts, unknown map IDs, any error) fall back to the default World Map path.
+- TOC renamed to `Questie-Octo-EqPatch.toc`, title tagged `[EqPatch]`, version `1.44-eqpatch1`. Icon paths and the minimap button's ADDON_LOADED check point at the fork folder. New file: a full WoW restart is needed once.

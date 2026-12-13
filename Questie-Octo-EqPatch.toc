@@ -1,8 +1,8 @@
 ## Interface: 11200
-## Title: Questie-Octo
-## Notes: Quest helper.
+## Title: Questie-Octo |cff66ccff[EqPatch]|r
+## Notes: Quest helper. EqPatch fork: Show On Map in the Quest Log, EqMaps support. Disable the original Questie-Octo.
 ## Author: Questie-Octo
-## Version: 1.44
+## Version: 1.44-eqpatch1
 ## SavedVariables: QuestieOctoGlobalDB
 ## SavedVariablesPerCharacter: QuestieOctoDB
 
@@ -46,6 +46,7 @@ Quest\QuestLog.lua
 Tracker\TrackerDriver.lua
 Tracker\TrackerFrame.lua
 UI\QuestLogEnhancements.lua
+UI\QuestLogShowOnMap.lua
 Quest\Completion.lua
 Quest\EventAvailability.lua
 Quest\Progression.lua

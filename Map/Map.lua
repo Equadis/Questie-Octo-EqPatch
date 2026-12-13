@@ -88,7 +88,7 @@ M.renderedNodeRevision=0
 M.syncNodeRevision=nil
 M.stats={active=0,created=0,reused=0,hidden=0,exact=0,objectiveAreas=0,itemStartAreas=0,syncs=0,visibleAvailable=0,visibleItemStart=0,visibleObjective=0,visibleTurnin=0,inputNodes=0,multiEntryPins=0,itemStartRawNodes=0,itemStartAreaPins=0,preparedHits=0,preparedMisses=0,preparedDescriptors=0,mapPriorityRequests=0}
 
-local ICON_ROOT="Interface\\AddOns\\Questie-Octo\\UI\\Icons\\"
+local ICON_ROOT="Interface\\AddOns\\Questie-Octo-EqPatch\\UI\\Icons\\"
 local TEX_AVAILABLE=ICON_ROOT.."available"
 local TEX_AVAILABLE_GRAY=ICON_ROOT.."available_gray"
 local TEX_MOBDROP=ICON_ROOT.."available_mobdrop"
@@ -975,13 +975,83 @@ local function OpenTrackerTargetMap(mapID,specialContext)
   return true
 end
 
+-- EqPatch: EqMaps (global OpenMapOcto) support for every Show on Map action.
+-- Questie's target coordinates are zone percentages keyed by AreaTable map ID;
+-- EqMaps zones carry the same ID plus their world rectangle, so a target maps
+-- straight onto its continuous map. Anything EqMaps cannot place (shared
+-- dungeon contexts, unknown IDs, a failure inside EqMaps) falls through to the
+-- default World Map path above.
+local function EqMapsReady()
+  return type(OpenMapOcto)=="table" and type(OpenMapOcto.GoTo)=="function"
+    and type(OpenMapOcto.Toggle)=="function" and type(OpenMapOctoData)=="table"
+    and type(OpenMapOctoData.zones)=="table" and OpenMapOctoFrame~=nil
+end
+
+local function EqMapsAreaByMapID(mapID)
+  mapID=tonumber(mapID)
+  if not mapID then return nil end
+  for _,area in pairs(OpenMapOctoData.zones) do
+    if tonumber(area.id)==mapID then return area end
+  end
+  return nil
+end
+
+-- Groups placeable targets per EqMaps zone and returns the best group:
+-- the quest's own zone first, then the zone holding the most targets.
+local function ChooseEqMapsTarget(targets,zoneGroup)
+  if not EqMapsReady() then return nil end
+  local groups={}
+  for _,t in pairs(targets) do
+    if not t.specialMapContext and not SharedMapContextModule(t.mapID) then
+      local area=EqMapsAreaByMapID(t.mapID)
+      if area then
+        local g=groups[t.mapID]
+        if not g then
+          g={mapID=t.mapID,area=area,count=0,minX=t.x,maxX=t.x,minY=t.y,maxY=t.y}
+          groups[t.mapID]=g
+        end
+        g.count=g.count+1
+        if t.x<g.minX then g.minX=t.x end
+        if t.x>g.maxX then g.maxX=t.x end
+        if t.y<g.minY then g.minY=t.y end
+        if t.y>g.maxY then g.maxY=t.y end
+      end
+    end
+  end
+  local zoneMapID=QuestieOcto.DatabaseAPI and QuestieOcto.DatabaseAPI.GetMapIDByName
+    and QuestieOcto.DatabaseAPI:GetMapIDByName(zoneGroup) or nil
+  zoneMapID=tonumber(zoneMapID)
+  if zoneMapID and groups[zoneMapID] then return groups[zoneMapID] end
+  local best=nil
+  for _,g in pairs(groups) do
+    if not best or g.count>best.count or (g.count==best.count and g.mapID<best.mapID) then best=g end
+  end
+  return best
+end
+
+local function OpenOnEqMaps(group)
+  if not group then return false end
+  local area=group.area
+  local u=((group.minX+group.maxX)/2)/100
+  local v=((group.minY+group.maxY)/2)/100
+  local wx=area.x+u*area.w
+  local wy=area.y+v*area.h
+  local ok=pcall(function()
+    if not OpenMapOctoFrame:IsShown() then OpenMapOcto.Toggle() end
+    OpenMapOcto.GoTo(wx,wy,area)
+  end)
+  return ok and OpenMapOctoFrame:IsShown() and true or false
+end
+
 function M:CanShowTrackerObjective(questID,objectiveIndex,zoneGroup)
   local targets=CollectTrackerObjectiveTargets(questID,objectiveIndex)
+  if ChooseEqMapsTarget(targets,zoneGroup) then return true end
   return ChooseTrackerTargetMap(targets,zoneGroup) and true or false
 end
 
 function M:ShowTrackerObjective(questID,objectiveIndex,zoneGroup)
   local targets=CollectTrackerObjectiveTargets(questID,objectiveIndex)
+  if OpenOnEqMaps(ChooseEqMapsTarget(targets,zoneGroup)) then return true end
   local mapID,specialContext=ChooseTrackerTargetMap(targets,zoneGroup)
   if not mapID then return false end
   return OpenTrackerTargetMap(mapID,specialContext)
@@ -989,11 +1059,13 @@ end
 
 function M:CanShowTrackerFinisher(questID,zoneGroup)
   local targets=CollectTrackerFinisherTargets(questID)
+  if ChooseEqMapsTarget(targets,zoneGroup) then return true end
   return ChooseTrackerTargetMap(targets,zoneGroup) and true or false
 end
 
 function M:ShowTrackerFinisher(questID,zoneGroup)
   local targets=CollectTrackerFinisherTargets(questID)
+  if OpenOnEqMaps(ChooseEqMapsTarget(targets,zoneGroup)) then return true end
   local mapID,specialContext=ChooseTrackerTargetMap(targets,zoneGroup)
   if not mapID then return false end
   return OpenTrackerTargetMap(mapID,specialContext)

@@ -1,7 +1,7 @@
 QuestieOcto.Visuals = QuestieOcto.Visuals or {}
 local V = QuestieOcto.Visuals
 
-local ICON_ROOT="Interface\\AddOns\\Questie-Octo\\UI\\Icons\\"
+local ICON_ROOT="Interface\\AddOns\\Questie-Octo-EqPatch\\UI\\Icons\\"
 local TEX_GLOW=ICON_ROOT.."glow"
 
 local function Settings()
@@ -304,7 +304,7 @@ function V:ApplyFullNode(pin,node,isMinimap,alpha)
   -- node, and multiplying the wider palette would make dark colors vanish.
   local r,g,b=self:GetQuestColor(node.questID)
   pin.iconR,pin.iconG,pin.iconB=r,g,b
-  pin.texture:SetTexture("Interface\\AddOns\\Questie-Octo\\UI\\Icons\\pfquest_node")
+  pin.texture:SetTexture("Interface\\AddOns\\Questie-Octo-EqPatch\\UI\\Icons\\pfquest_node")
   pin.texture:SetVertexColor(r,g,b,alpha)
   if pin.glowTexture then pin.glowTexture:Hide() end
   pin.fullNode=true
