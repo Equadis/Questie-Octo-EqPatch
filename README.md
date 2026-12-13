@@ -106,7 +106,7 @@ Independent downstream fork of [Questie-Octo](https://github.com/SandreaSub/Ques
 
 ### Changes
 
-- **Show On Map button in the Quest Log** (`UI/QuestLogShowOnMap.lua`). Select a quest, click the button next to Abandon / Share.
+- **Show On Map button in the Quest Log** (`UI/QuestLogShowOnMap.lua`). Select a quest, click the button in the title bar (Shift-drag to move; position is saved).
   - Finished quest: shows the turn-in.
   - One unfinished objective: shows it.
   - Several unfinished objectives: a menu lists them (greyed when no location is known).

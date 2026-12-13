@@ -124,29 +124,52 @@ function S:UpdateEnabled()
   if SelectedQuest() then button:Enable() else button:Disable() end
 end
 
+function S:Place()
+  local button=self.button
+  if not button then return end
+  button:ClearAllPoints()
+  local pos=QuestieOctoDB and QuestieOctoDB.showOnMapPos or nil
+  if pos and tonumber(pos.x) and tonumber(pos.y) then
+    button:SetPoint("TOPLEFT",QuestLogFrame,"TOPLEFT",pos.x,pos.y)
+  else
+    button:SetPoint("TOPRIGHT",QuestLogFrame,"TOPRIGHT",-48,-14)
+  end
+end
+
 function S:Create()
   if self.button or not QuestLogFrame then return end
   local button=CreateFrame("Button","QuestieOctoShowOnMapButton",QuestLogFrame,"UIPanelButtonTemplate")
   button:SetWidth(100)
   button:SetHeight(22)
   button:SetText("Show On Map")
-  -- Sit to the right of the stock Abandon / Share buttons on the bottom row.
-  local anchor=QuestFramePushQuestButton or QuestLogFrameAbandonButton
-  if anchor then
-    button:SetPoint("LEFT",anchor,"RIGHT",4,0)
-  else
-    button:SetPoint("BOTTOMLEFT",QuestLogFrame,"BOTTOMLEFT",240,54)
-  end
+  -- The bottom row (Abandon / Share / Exit) is full, so default to the title
+  -- bar, left of the close button. Shift-drag moves it; the spot is saved.
+  S.button=button
+  S:Place()
+  button:SetMovable(true)
+  button:RegisterForDrag("LeftButton")
+  button:SetScript("OnDragStart",function()
+    if IsShiftKeyDown() then button:StartMoving() end
+  end)
+  button:SetScript("OnDragStop",function()
+    button:StopMovingOrSizing()
+    local left,top=button:GetLeft(),button:GetTop()
+    local fl,ft=QuestLogFrame:GetLeft(),QuestLogFrame:GetTop()
+    if left and top and fl and ft then
+      QuestieOctoDB=QuestieOctoDB or {}
+      QuestieOctoDB.showOnMapPos={x=left-fl,y=top-ft}
+    end
+    S:Place()
+  end)
   button:SetScript("OnClick",function() S:OnClick() end)
   button:SetScript("OnEnter",function()
     GameTooltip:SetOwner(button,"ANCHOR_TOP")
     GameTooltip:SetText("Show On Map")
     GameTooltip:AddLine("Opens the map at the selected quest's objective.",1,1,1,1)
+    GameTooltip:AddLine("Shift-drag to move.",0.6,0.6,0.6)
     GameTooltip:Show()
   end)
   button:SetScript("OnLeave",function() GameTooltip:Hide() end)
-  self.button=button
-
   local watcher=CreateFrame("Frame",nil,QuestLogFrame)
   watcher:SetScript("OnUpdate",function()
     S.elapsed=S.elapsed+(arg1 or 0)
