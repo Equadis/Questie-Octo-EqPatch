@@ -65,7 +65,6 @@ Map\ContinentProjection.lua
 Map\Map.lua
 Map\MinimapSettings.lua
 UI\ZoneLevelRange.lua
-Quest\Automation.lua
 Map\Minimap.lua
 Libs\LibStub\LibStub.lua
 Libs\CallbackHandler-1.0\CallbackHandler-1.0.xml

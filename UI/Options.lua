@@ -519,6 +519,7 @@ local function CreateTrackerTab()
       trackerFontSize={type="range",order=21,name="Font Size",desc="Adjust tracker text size.",width="double",min=8,max=18,step=1,get=GetValue,set=SetValue},
       trackerMaxWidth={type="range",order=22,name="Width",desc="Set the maximum tracker width.",width="double",min=200,max=500,step=10,get=GetValue,set=SetValue},
       trackerVisibleRows={type="range",order=23,name="Visible Rows",desc="Set the maximum number of visible rows.",width="double",min=6,max=60,step=1,get=GetValue,set=SetValue},
+      trackerBottomLimit={type="range",order=23.5,name="Bottom Limit",desc="The tracker never grows below this many pixels from the bottom of the screen. Longer lists scroll instead of expanding.",width="double",min=0,max=700,step=10,get=GetValue,set=SetValue},
       trackerBackgroundOpacity={type="range",order=24,name="Background Opacity",desc="Adjust tracker background opacity.",width="double",min=0,max=1,step=0.05,get=GetValue,set=SetValue},
       manual_hint={type="description",order=30,name="Shift + Left Click a quest in the Quest Log to track or untrack it manually. While typing in chat, Shift + Left Click inserts a clickable quest link.",fontSize="medium"},
     },
@@ -547,11 +548,6 @@ local function CreateQuestTab()
   tab.name="Other"
   tab.args=tab.args or {}
 
-  tab.args.automation_header={type="header",order=1,name="Quest Automation"}
-  tab.args.autoAcceptQuests={type="toggle",order=2,name="Auto Accept Quests",desc="Automatically accept eligible quests from NPCs. Hold Shift while talking to an NPC to keep that conversation manual.",width="full",get=GetValue,set=SetValue}
-  tab.args.autoTurnInQuests={type="toggle",order=3,name="Auto Turn In Quests",desc="Automatically advance and turn in completed quests when no manual reward choice or money confirmation is required. Hold Shift to keep that NPC conversation manual.",width="full",get=GetValue,set=SetValue}
-  tab.args.autoAcceptGrayQuests={type="toggle",order=4,name="Auto Accept Gray Quests",desc="Allow Auto Accept Quests to accept gray/trivial quests.",width="full",disabled=function() return not Settings():Get("autoAcceptQuests") end,get=GetValue,set=SetValue}
-  tab.args.autoIncludeRepeatableQuests={type="toggle",order=5,name="Include Repeatable Quests",desc="Allow quest automation to accept and turn in repeatable quests. The same repeatable quest is processed at most once per NPC conversation.",width="full",disabled=function() return not Settings():Get("autoAcceptQuests") and not Settings():Get("autoTurnInQuests") end,get=GetValue,set=SetValue}
 
   tab.args.interface_header={type="header",order=9,name="Interface"}
   tab.args.showZoneLevelRanges={type="toggle",order=10,name="Show Zone Level Ranges",desc="Show the recommended level range and Friendly, Hostile, or Contested status when hovering a zone on the continent World Map.",width="full",get=GetValue,set=SetValue}

@@ -220,6 +220,20 @@ function T:ApplyVisibleRowsHeight()
   end
 
   local _,maxH=GetScreenBounds()
+
+  -- A floor the tracker may not grow past. The list scrolls inside the frame
+  -- instead of expanding down over the action bars: the height is capped at
+  -- the distance from the frame's top edge to the "Bottom Limit" line.
+  local limit=tonumber(Settings():Get("trackerBottomLimit")) or 0
+  local top=self.frame.GetTop and self.frame:GetTop()
+  if limit>0 and top and top>0 then
+    local scale=(self.frame.GetEffectiveScale and self.frame:GetEffectiveScale()) or 1
+    if scale<=0 then scale=1 end
+    local room=(top*scale-limit)/scale
+    if room<self.minHeight then room=self.minHeight end
+    if room<maxH then maxH=room end
+  end
+
   local frameHeight=Clamp(maxPageHeight+self.frameVerticalChrome,self.minHeight,math.min(self.maxHeight,maxH))
   self.frame:SetHeight(frameHeight)
 
@@ -844,6 +858,41 @@ function T:ContextUntrackQuest(questID)
   if QuestieOcto.TrackerDriver then QuestieOcto.TrackerDriver:Untrack(questID) end
 end
 
+-- Same steps as the Quest Log's own Abandon button, so the same confirmation
+-- (and the same "you will lose these quest items" variant) appears.
+function T:ContextAbandonQuest(questID)
+  CloseTrackerMenu()
+  questID=tonumber(questID)
+  if not questID or not SelectQuestLogEntry or not SetAbandonQuest then return end
+
+  local index
+  local api=QuestieOcto.API
+  if api and api.GetLogIndexForQuestID then
+    index=tonumber(api:GetLogIndexForQuestID(questID))
+  end
+  if not index then
+    local state=QuestieOcto.QuestLog and QuestieOcto.QuestLog.active and QuestieOcto.QuestLog.active[questID]
+    index=state and tonumber(state.logIndex) or nil
+  end
+  if not index then return end
+
+  -- Fail closed: the slot must still be this quest.
+  if api and api.GetQuestIDForLogIndex then
+    local found=tonumber(api:GetQuestIDForLogIndex(index))
+    if found and found~=questID then return end
+  end
+
+  SelectQuestLogEntry(index)
+  SetAbandonQuest()
+  local items=GetAbandonQuestItems and GetAbandonQuestItems() or nil
+  if StaticPopup_Hide then StaticPopup_Hide("ABANDON_QUEST") end
+  if items and StaticPopup_Show then
+    StaticPopup_Show("ABANDON_QUEST_WITH_ITEMS",GetAbandonQuestName(),items)
+  elseif StaticPopup_Show then
+    StaticPopup_Show("ABANDON_QUEST",GetAbandonQuestName())
+  end
+end
+
 function T:ContextShowObjective(questID,objectiveIndex)
   CloseTrackerMenu()
   local quest=self.contextQuest
@@ -884,6 +933,7 @@ function T:InitializeQuestMenu(level)
 
     AddTrackerMenuButton("Show in Quest Log",function(qid) T:ContextShowQuestLog(qid) end,quest.id,nil,false,nil,false,false)
     AddTrackerMenuButton("Untrack Quest",function(qid) T:ContextUntrackQuest(qid) end,quest.id,nil,false,nil,false,false)
+    AddTrackerMenuButton("Abandon Quest",function(qid) T:ContextAbandonQuest(qid) end,quest.id,nil,false,nil,false,false)
     AddTrackerMenuButton("Cancel",function() CloseTrackerMenu() end,nil,nil,false,nil,false,false)
     return
   end
@@ -905,6 +955,72 @@ function T:InitializeQuestMenu(level)
       AddTrackerMenuButton("Show on Map",function(qid,index) T:ContextShowObjective(qid,index) end,quest.id,objectiveIndex,false,nil,false,not canShow)
     end
   end
+end
+
+-- Right-click menu for a quest icon on the minimap or the world map. Reached by
+-- the pins' own OnClick, so it works wherever Questie-Octo draws one.
+function T:InitializePinMenu(level)
+  local pin=self.pinMenuPin
+  local questID=self.pinMenuQuest
+  if not pin or not questID then return end
+  level=tonumber(level) or UIDROPDOWNMENU_MENU_LEVEL or 1
+  if level~=1 then return end
+
+  local title="Quest"
+  local model=QuestieOcto.QuestModel and QuestieOcto.QuestModel.Get and QuestieOcto.QuestModel:Get(questID)
+  if model and model.name then title=model.name
+  elseif model and model.title then title=model.title end
+  AddTrackerMenuButton(title,nil,nil,nil,false,nil,true,false)
+
+  local active=QuestieOcto.QuestLog and QuestieOcto.QuestLog.active and QuestieOcto.QuestLog.active[questID]
+  if active then
+    AddTrackerMenuButton("Show in Quest Log",function(qid) T:ContextShowQuestLog(qid) end,questID,nil,false,nil,false,false)
+
+    local driver=QuestieOcto.TrackerDriver
+    if driver and driver.IsTracked then
+      if driver:IsTracked(questID) then
+        AddTrackerMenuButton("Untrack Quest",function(qid) T:ContextUntrackQuest(qid) end,questID,nil,false,nil,false,false)
+      else
+        AddTrackerMenuButton("Track Quest",function(qid) CloseTrackerMenu() if driver.Track then driver:Track(qid) end end,questID,nil,false,nil,false,false)
+      end
+    end
+
+    AddTrackerMenuButton("Abandon Quest",function(qid) T:ContextAbandonQuest(qid) end,questID,nil,false,nil,false,false)
+  end
+
+  if QuestieOcto.QuestResearch and QuestieOcto.QuestResearch.OpenQuest then
+    AddTrackerMenuButton("Open in Quest Browser",function(qid)
+      CloseTrackerMenu()
+      QuestieOcto.QuestResearch:OpenQuest(qid)
+    end,questID,nil,false,nil,false,false)
+  end
+
+  AddTrackerMenuButton("Cancel",function() CloseTrackerMenu() end,nil,nil,false,nil,false,false)
+end
+
+function T:ShowPinMenu(pin)
+  if not pin or not UIDropDownMenu_Initialize or not ToggleDropDownMenu then return false end
+
+  local tooltips=QuestieOcto.Tooltips
+  local questID=tooltips and tooltips.GetPrimaryQuestID and tooltips:GetPrimaryQuestID(pin) or tonumber(pin.questID)
+  questID=tonumber(questID)
+  if not questID then return false end
+
+  self.pinMenuPin=pin
+  self.pinMenuQuest=questID
+
+  if not self.pinMenu then
+    local frame=CreateFrame("Frame","QuestieOctoPinDropDown",UIParent,"UIDropDownMenuTemplate")
+    UIDropDownMenu_Initialize(frame,function(level) T:InitializePinMenu(level) end,"MENU")
+    self.pinMenu=frame
+  else
+    UIDropDownMenu_Initialize(self.pinMenu,function(level) T:InitializePinMenu(level) end,"MENU")
+  end
+
+  if tooltips and tooltips.Hide then tooltips:Hide(pin) end
+  if GameTooltip then GameTooltip:Hide() end
+  ToggleDropDownMenu(1,nil,self.pinMenu,"cursor",0,0)
+  return true
 end
 
 function T:EnsureQuestMenu()
@@ -1143,6 +1259,8 @@ function T:CreateFrame()
   header:SetScript("OnMouseUp",function()
     frame:StopMovingOrSizing()
     T:SaveGeometry()
+    -- Moved: the room above the bottom limit changed with it.
+    T:Render()
   end)
 
   local title=header:CreateFontString(nil,"ARTWORK","GameFontNormal")
@@ -1234,7 +1352,7 @@ function T:OnTrackerSettingChanged(key,value)
   elseif key=="trackerFontSize" or key=="trackerMaxWidth" or key=="trackerVisibleRows" or key=="trackerSort" or
          key=="trackerOutlineText" or key=="trackerThickOutlineText" or
          key=="trackerShowCompleted" or key=="trackerHideCompletedObjectives" or
-         key=="trackerAutoTrack" or key=="trackerHideInCombat" then
+         key=="trackerAutoTrack" or key=="trackerHideInCombat" or key=="trackerBottomLimit" then
     self:Render()
   end
 end

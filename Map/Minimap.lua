@@ -566,10 +566,14 @@ function MM:GetOrCreate(index)
     tex:SetAllPoints(pin)
     pin.texture=tex
 
-    pin:RegisterForClicks("LeftButtonUp")
+    pin:RegisterForClicks("LeftButtonUp","RightButtonUp")
     pin:SetScript("OnEnter",function() QuestieOcto.Tooltips:Show(this) end)
     pin:SetScript("OnLeave",function() QuestieOcto.Tooltips:Hide(this) end)
     pin:SetScript("OnClick",function()
+      if arg1=="RightButton" then
+        if QuestieOcto.TrackerFrame and QuestieOcto.TrackerFrame.ShowPinMenu then QuestieOcto.TrackerFrame:ShowPinMenu(this) end
+        return
+      end
       if arg1~="LeftButton" or not IsShiftKeyDown or not IsShiftKeyDown() then return end
       local research=QuestieOcto.QuestResearch
       local tooltips=QuestieOcto.Tooltips

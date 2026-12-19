@@ -1074,13 +1074,17 @@ end
 local function AttachWorldMapPinInput(pin)
   if not pin then return end
   pin:EnableMouse(true)
-  pin:RegisterForClicks("LeftButtonUp")
+  pin:RegisterForClicks("LeftButtonUp","RightButtonUp")
   pin:SetScript("OnEnter",function() QuestieOcto.Tooltips:Show(this) end)
   pin:SetScript("OnLeave",function() QuestieOcto.Tooltips:Hide(this) end)
   -- Shift + Left Click opens the quest represented by the hovered pin directly
   -- in Questie-Octo's Quest Browser. Ordinary clicks retain the established
   -- continent-map zone-entry behavior.
   pin:SetScript("OnClick",function()
+    if arg1=="RightButton" then
+      if QuestieOcto.TrackerFrame and QuestieOcto.TrackerFrame.ShowPinMenu then QuestieOcto.TrackerFrame:ShowPinMenu(this) end
+      return
+    end
     if arg1=="LeftButton" and IsShiftKeyDown and IsShiftKeyDown() then
       local research=QuestieOcto.QuestResearch
       local tooltips=QuestieOcto.Tooltips

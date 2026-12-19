@@ -109,6 +109,7 @@ S.defaults={
   trackerFontSize=11,
   trackerMaxWidth=280,
   trackerVisibleRows=30,
+  trackerBottomLimit=200,
   trackerBackgroundOpacity=0,
   trackerHideInCombat=false,
 
@@ -125,15 +126,7 @@ S.defaults={
   -- Global display preference for active-objective quest colors. Default keeps
   -- the accepted 1.0.95 palette exactly; the other values are accessibility
   -- remaps applied centrally by Visuals:GetQuestColor().
-  objectiveColorVisionMode="default",
-
-  -- Quest automation is character-local and opt-in. These conservative
-  -- defaults mirror Questie 6's disabled-by-default automation posture while
-  -- keeping repeatable quests and gray/trivial acceptance independently gated.
-  autoAcceptQuests=false,
-  autoTurnInQuests=false,
-  autoAcceptGrayQuests=false,
-  autoIncludeRepeatableQuests=false
+  objectiveColorVisionMode="default"
 }
 
 local function Clamp(value,minValue,maxValue)
@@ -145,8 +138,7 @@ local function Clamp(value,minValue,maxValue)
 end
 
 local function IsCharacterOption(key)
-  return key=="showLowLevelQuests" or key=="lowLevelQuestRange" or key=="showEventQuests" or key=="showRepeatableQuests" or key=="showPvPRelatedQuests" or
-    key=="autoAcceptQuests" or key=="autoTurnInQuests" or key=="autoAcceptGrayQuests" or key=="autoIncludeRepeatableQuests"
+  return key=="showLowLevelQuests" or key=="lowLevelQuestRange" or key=="showEventQuests" or key=="showRepeatableQuests" or key=="showPvPRelatedQuests"
 end
 
 -- Vanilla/Turtle can restore SavedVariables after addon files have executed.
@@ -287,8 +279,7 @@ function S:Set(key,value)
       key=="trackerEnabled" or key=="trackerLocked" or key=="trackerAutoTrack" or
       key=="trackerQuestLogCheckmarks" or key=="trackerShowCompleted" or key=="trackerHideCompletedObjectives" or key=="trackerHideInCombat" or
       key=="trackerOutlineText" or key=="trackerThickOutlineText" or
-      key=="showZoneLevelRanges" or key=="useDarkTheme" or key=="showMinimapButton" or
-      key=="autoAcceptQuests" or key=="autoTurnInQuests" or key=="autoAcceptGrayQuests" or key=="autoIncludeRepeatableQuests" then
+      key=="showZoneLevelRanges" or key=="useDarkTheme" or key=="showMinimapButton" then
     value=value and true or false
   elseif key=="lowLevelQuestRange" then
     value=tonumber(value)
@@ -314,6 +305,9 @@ function S:Set(key,value)
     if value then value=math.floor(value+0.5) end
   elseif key=="trackerBackgroundOpacity" then
     value=Clamp(value,0,1)
+  elseif key=="trackerBottomLimit" then
+    value=Clamp(value,0,700)
+    if value then value=math.floor(value+0.5) end
   else
     return false
   end
@@ -349,8 +343,6 @@ function S:Set(key,value)
     end
     return true
   elseif key=="showMinimapButton" then
-    return true
-  elseif key=="autoAcceptQuests" or key=="autoTurnInQuests" or key=="autoAcceptGrayQuests" or key=="autoIncludeRepeatableQuests" then
     return true
   end
 

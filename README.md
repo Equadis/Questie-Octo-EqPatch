@@ -76,17 +76,6 @@ On the World Map or minimap, hold **Shift** while hovering a quest marker to see
 
 The **Quest Browser** button is available in the bottom-left corner of the Questie-Octo settings window. You can also open it with `/qo quests`.
 
-### Quest Automation
-
-Quest automation is optional and disabled by default. Open **Other → Quest Automation** to configure:
-
-- **Auto Accept Quests**
-- **Auto Turn In Quests**
-- **Auto Accept Gray Quests**
-- **Include Repeatable Quests**
-
-Hold **Shift** while talking to an NPC to keep that conversation manual. Questie-Octo leaves multiple reward choices, money-cost turn-ins, and quest accept confirmations to the player.
-
 ## Useful Commands
 
 - `/qo` or `/questieocto` — open or close Questie-Octo settings
