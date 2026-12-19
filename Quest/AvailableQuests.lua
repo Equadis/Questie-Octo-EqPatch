@@ -81,6 +81,15 @@ local function PlayerSkillRank(skillID)
   return nil
 end
 
+-- Whether this character's race and class can ever take a quest. For the quest
+-- chain view, which must not list the other faction's half of a shared chain.
+function A:AllowsPlayer(raw)
+  if not raw then return false end
+  if raw["race"] and not MaskContains(raw["race"],PlayerRaceBit()) then return false end
+  if raw["class"] and not MaskContains(raw["class"],PlayerClassBit()) then return false end
+  return true
+end
+
 function A:ClearReputationCache()
   for id in pairs(self.reputationCache) do self.reputationCache[id]=nil end
 end

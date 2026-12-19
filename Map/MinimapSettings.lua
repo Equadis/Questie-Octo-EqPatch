@@ -74,7 +74,7 @@ S.defaults={
   -- Show Low-Level Quests is enabled. 35 is the UI's "All" sentinel; the
   -- visible slider stops are 5/10/15/20/25/30/All.
   lowLevelQuestRange=35,
-  showEventQuests=false,
+  showEventQuests=true,
   showRepeatableQuests=true,
   showPvPRelatedQuests=true,
 
@@ -236,6 +236,13 @@ function S:Initialize()
   if not db.mapIconGlowDefaultOffMigrated then
     if db.alwaysGlowMap==true then db.alwaysGlowMap=false end
     db.mapIconGlowDefaultOffMigrated=true
+  end
+
+  -- EqPatch: event quests are shown by default, or Winter Veil Vale has no
+  -- pins at all. Turn the old saved default on once; the option still works.
+  if not charDB.eventQuestsDefaultOnMigrated then
+    charDB.showEventQuests=true
+    charDB.eventQuestsDefaultOnMigrated=true
   end
 
   self.db=db

@@ -300,6 +300,131 @@ function R:GetQuestDetails()
   return table.concat(lines,"\n")
 end
 
+-- ---------------------------------------------------------------------------
+-- Quest chain
+-- ---------------------------------------------------------------------------
+local CHAIN_DEPTH=30
+local CHAIN_BRANCHES=5
+local chainIndex=nil
+
+-- Every "this quest follows that one" link the packaged data states, both ways.
+local function ChainIndex()
+  if chainIndex then return chainIndex end
+  local api=QuestieOcto.DatabaseAPI
+  local ids=api and api:GetQuestIDs()
+  if not ids or table.getn(ids)==0 then return nil end
+
+  local parents,children={},{}
+  local function Link(parent,child)
+    parent,child=tonumber(parent),tonumber(child)
+    if not parent or not child or parent<=0 or child<=0 or parent==child then return end
+    if not api:GetQuestRaw(parent) or not api:GetQuestRaw(child) then return end
+    children[parent]=children[parent] or {}
+    children[parent][child]=true
+    parents[child]=parents[child] or {}
+    parents[child][parent]=true
+  end
+
+  for i=1,table.getn(ids) do
+    local id=tonumber(ids[i])
+    local raw=id and api:GetQuestRaw(id)
+    if raw then
+      for _,p in pairs(raw["pre"] or {}) do Link(p,id) end
+      for _,group in pairs(raw["preAll"] or {}) do
+        if type(group)=="table" then for _,p in pairs(group) do Link(p,id) end end
+      end
+      if raw["nextChain"] then Link(id,raw["nextChain"]) end
+    end
+  end
+
+  local progression=QuestieOcto.Progression or {}
+  for p,c in pairs(progression.nextByQuest or {}) do Link(p,c) end
+  for p,c in pairs(progression.directOnlyNextByQuest or {}) do Link(p,c) end
+  for c,set in pairs(progression.chainOnlyPrevByQuest or {}) do
+    for p in pairs(set) do Link(p,c) end
+  end
+
+  chainIndex={parents=parents,children=children}
+  return chainIndex
+end
+
+local function Takeable(id)
+  local available=QuestieOcto.AvailableQuests
+  if not available or not available.AllowsPlayer then return true end
+  return available:AllowsPlayer(QuestieOcto.DatabaseAPI:GetQuestRaw(id))
+end
+
+local function Linked(set,seen)
+  local out={}
+  for id in pairs(set or {}) do
+    if not seen[id] and Takeable(id) then table.insert(out,id) end
+  end
+  table.sort(out)
+  return out
+end
+
+-- Returns the quests before this one (oldest first) and the steps after it,
+-- each step a list because a chain can fork. A fork is listed and not followed.
+function R:BuildChain(questID)
+  local index=ChainIndex()
+  questID=tonumber(questID)
+  if not index or not questID then return {},{} end
+
+  local seen={[questID]=true}
+  local before={}
+  local current=questID
+  while table.getn(before)<CHAIN_DEPTH do
+    local options=Linked(index.parents[current],seen)
+    if table.getn(options)==0 then break end
+    local pick=options[1]
+    for i=1,table.getn(options) do
+      local completed,active=QuestFlags(options[i])
+      if completed or active then pick=options[i]; break end
+    end
+    seen[pick]=true
+    table.insert(before,1,pick)
+    current=pick
+  end
+
+  local after={}
+  current=questID
+  while table.getn(after)<CHAIN_DEPTH do
+    local step=Linked(index.children[current],seen)
+    if table.getn(step)==0 then break end
+    for i=1,table.getn(step) do seen[step[i]]=true end
+    table.insert(after,step)
+    if table.getn(step)>1 then break end
+    current=step[1]
+  end
+
+  return before,after
+end
+
+function R:GetChainText(questID)
+  local before,after=self:BuildChain(questID)
+  if table.getn(before)==0 and table.getn(after)==0 then return nil end
+
+  local function Title(id)
+    return tostring(QuestieOcto.DatabaseAPI:GetQuestTitle(id) or ("Quest "..id))
+  end
+
+  local lines={"|cffffd100Quest Chain|r"}
+  for i=1,table.getn(before) do table.insert(lines,"|cff808080"..Title(before[i]).."|r") end
+  table.insert(lines,"|cff00ff00"..Title(tonumber(questID)).."|r")
+  -- The game font has no hooked arrow, so the guillemet stands in for it.
+  for i=1,table.getn(after) do
+    local step=after[i]
+    for j=1,table.getn(step) do
+      if j>CHAIN_BRANCHES then
+        table.insert(lines,"|cffffffff\194\187 and "..(table.getn(step)-CHAIN_BRANCHES).." more|r")
+        break
+      end
+      table.insert(lines,"|cffffffff\194\187 "..Title(step[j]).."|r")
+    end
+  end
+  return table.concat(lines,"\n")
+end
+
 local ITEM_SUFFIX=":0:0:0"
 
 local function FormatMoney(copper)
@@ -432,6 +557,19 @@ function R:RefreshDetails()
     end
     local totalHeight=baseHeight+20
     if rewardHeight>0 then totalHeight=baseHeight+rewardHeight+34 end
+    if self.chainText then
+      local chain=id and self:GetChainText(id) or nil
+      self.chainText:SetText(chain or "")
+      if chain then
+        local above=(rewardHeight>0 and self.rewardPanel) or self.detailText
+        self.chainText:ClearAllPoints()
+        self.chainText:SetPoint("TOPLEFT",above,"BOTTOMLEFT",0,-14)
+        self.chainText:Show()
+        totalHeight=totalHeight+(self.chainText:GetHeight() or 0)+14
+      else
+        self.chainText:Hide()
+      end
+    end
     -- Keep the scroll child at least as tall as the visible pane, while allowing
     -- long quest text plus rewards to extend it naturally for scrolling.
     self.detailContent:SetHeight(math.max(470,totalHeight))
@@ -545,6 +683,8 @@ function R:OpenWindowNow()
   self.detailScroll=detailScroll; self.detailContent=detailContent
   local detail=detailContent:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall"); detail:SetPoint("TOPLEFT",detailContent,"TOPLEFT",0,0); detail:SetWidth(337); detail:SetJustifyH("LEFT"); detail:SetJustifyV("TOP"); detail:SetText("")
   self.detailText=detail
+  local chainText=detailContent:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall"); chainText:SetWidth(337); chainText:SetJustifyH("LEFT"); chainText:SetJustifyV("TOP"); chainText:Hide()
+  self.chainText=chainText
   local rewardPanel=CreateFrame("Frame",nil,detailContent); rewardPanel:SetWidth(337); rewardPanel:SetHeight(1); rewardPanel:Hide(); self.rewardPanel=rewardPanel
   local rewardHeading=rewardPanel:CreateFontString(nil,"OVERLAY","GameFontNormal"); rewardHeading:SetText("Rewards"); rewardHeading:SetJustifyH("LEFT"); rewardHeading:Hide(); self.rewardHeading=rewardHeading
   local rewardMoney=rewardPanel:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall"); rewardMoney:SetJustifyH("LEFT"); rewardMoney:Hide(); self.rewardMoney=rewardMoney
