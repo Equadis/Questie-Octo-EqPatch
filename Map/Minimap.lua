@@ -350,6 +350,9 @@ local function DragonflightUISquareMinimap()
 end
 
 local function UsesSquareMinimap()
+  -- EqMaps (and others) say so through the usual question.
+  if type(GetMinimapShape)=="function" and GetMinimapShape()=="SQUARE" then return true end
+
   local maskHint=MaskTextureSquareHint()
   if maskHint~=nil then return maskHint end
 
